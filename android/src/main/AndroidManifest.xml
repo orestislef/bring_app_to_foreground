@@ -1,0 +1,12 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!--
+      Hard exemption from Android 12+ Background Activity Launch restrictions.
+      This is the permission that lets the app pull itself to the foreground
+      from the background. It merges into the host app automatically, so apps
+      depending on this plugin do not need to declare it themselves.
+    -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
+    <!-- Allows ActivityManager.moveTaskToFront for the app's own task. -->
+    <uses-permission android:name="android.permission.REORDER_TASKS" />
+</manifest>

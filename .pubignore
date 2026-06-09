@@ -1,0 +1,7 @@
+# Build/authoring files that should not ship in the published package.
+INSTRUCTIONS.md
+*.iml
+**/local.properties
+**/.gradle/
+**/build/
+**/.dart_tool/
