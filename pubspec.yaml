@@ -1,9 +1,9 @@
 name: bring_app_to_foreground
 description: >-
-  Bring your Flutter app to the foreground from the background on Android 12+
+  Bring a Flutter app to the foreground from the background on Android
   (incoming VoIP/dispatch calls, alarms) via the Display-over-other-apps
-  permission. Wakes the screen and shows over the lockscreen.
-version: 0.1.0
+  permission.
+version: 0.1.1
 homepage: https://orestislef.gr/
 repository: https://github.com/orestislef/bring_app_to_foreground
 issue_tracker: https://github.com/orestislef/bring_app_to_foreground/issues

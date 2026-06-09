@@ -142,6 +142,48 @@ A complete, runnable version of this is in [`example/`](example/lib/main.dart).
   it (e.g. "so incoming calls can wake your screen"), then call
   `requestPermission()`.
 
+## What you have to do — and what you don't
+
+**You do NOT need to:**
+
+- ❌ Add any permission to your app's `AndroidManifest.xml`. `SYSTEM_ALERT_WINDOW`
+  (and `REORDER_TASKS`) are declared in the plugin and merged into your app
+  automatically. *(Verified: an app that declares zero permissions ends up with
+  both in its merged manifest just by depending on this package.)*
+- ❌ Reference or subclass `MainActivity`, register anything, or edit Gradle.
+- ❌ Add `permission_handler` or any other dependency — this plugin has none.
+
+**You DO need to:**
+
+- ✅ Call `requestPermission()` once so the **user manually grants** "Display over
+  other apps" in system settings (there is no silent/runtime grant for it), then
+  re-check with `hasPermission()` on resume.
+- ✅ Call `bringToFront()` from your own background trigger (VoIP/FCM/socket).
+
+That's the whole integration — exactly the [Usage](#usage) snippet. No hidden steps.
+
+## Limitations — read this
+
+This plugin **reorders your app's existing task** to the front. It is not a
+background-execution or wake-from-dead framework. Concretely:
+
+- **The user must grant the overlay permission manually.** Until they do,
+  `bringToFront()` is silently blocked by the OS on Android 12+ (`hasPermission()`
+  returns `false`). This is an Android platform rule, not a plugin choice.
+- **Your app must still be alive in the background.** If the process was killed
+  or swiped from Recents, there is no Dart code running to call `bringToFront()`,
+  and there is no Activity to reorder. In that case you first need a **background
+  waker** — a high-priority FCM data message, a foreground service, or a
+  background isolate — to start your Dart code, which then calls `bringToFront()`.
+  This plugin does **not** keep your app alive.
+- **An Activity must be attached.** Called from a context with no Activity (e.g.
+  a bare background isolate), `bringToFront()` logs a warning and no-ops instead
+  of throwing.
+- **Full-screen-intent notifications are separate.** Showing a call UI on the
+  lockscreen via a notification is notification work that lives in your app; it
+  is intentionally out of scope here.
+- **Android only.** iOS/web/desktop are safe no-ops (see the table above).
+
 ## API
 
 | Method                | Returns         | Description                                                        |

@@ -1,3 +1,10 @@
+## 0.1.1
+
+- Shorten the package description to pub.dev's recommended length.
+- Document requirements and limitations: manual user grant of the overlay
+  permission, the need for a background waker when the process is killed, and the
+  attached-Activity requirement. No API changes.
+
 ## 0.1.0
 
 - Initial release.
