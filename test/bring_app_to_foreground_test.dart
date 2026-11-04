@@ -50,8 +50,26 @@ void main() {
 
   test('bringToFront invokes the bringToFront method', () async {
     mockHandler(permissionGranted: true);
-    await BringAppToForeground.bringToFront();
+    expect(await BringAppToForeground.bringToFront(), isTrue);
     expect(log.single.method, 'bringToFront');
+  });
+
+  test('platform errors return false instead of throwing', () async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (MethodCall call) async {
+      throw PlatformException(code: 'boom');
+    });
+
+    expect(await BringAppToForeground.bringToFront(), isFalse);
+    expect(await BringAppToForeground.hasPermission(), isFalse);
+    expect(await BringAppToForeground.requestPermission(), isFalse);
+  });
+
+  test('missing plugin returns false instead of throwing', () async {
+    // No mock handler registered, so the channel has no implementation.
+    expect(await BringAppToForeground.bringToFront(), isFalse);
+    expect(await BringAppToForeground.hasPermission(), isFalse);
+    expect(await BringAppToForeground.requestPermission(), isFalse);
   });
 
   test('methods are no-ops and never touch the channel off Android', () async {
@@ -60,7 +78,7 @@ void main() {
 
     expect(await BringAppToForeground.hasPermission(), isFalse);
     expect(await BringAppToForeground.requestPermission(), isFalse);
-    await BringAppToForeground.bringToFront();
+    expect(await BringAppToForeground.bringToFront(), isFalse);
 
     expect(log, isEmpty);
   });

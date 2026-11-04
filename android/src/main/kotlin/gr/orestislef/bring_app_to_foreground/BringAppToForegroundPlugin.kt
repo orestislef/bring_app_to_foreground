@@ -49,8 +49,7 @@ class BringAppToForegroundPlugin :
                     result.success(false)
                     return
                 }
-                bringToFront(act)
-                result.success(true)
+                result.success(bringToFront(act))
             }
 
             "hasPermission" -> {
@@ -64,14 +63,14 @@ class BringAppToForegroundPlugin :
             }
 
             "requestPermission" -> {
-                val act = activity
-                if (act == null) {
-                    Log.w(TAG, "requestPermission called with no attached Activity; ignoring.")
+                val ctx = activity ?: applicationContext
+                if (ctx == null) {
+                    Log.w(TAG, "requestPermission called before attach; returning false.")
                     result.success(false)
                     return
                 }
-                requestOverlayPermission(act)
-                result.success(canDrawOverlays(act))
+                requestOverlayPermission(ctx)
+                result.success(canDrawOverlays(ctx))
             }
 
             else -> result.notImplemented()
@@ -103,8 +102,9 @@ class BringAppToForegroundPlugin :
 
     // --- Core logic --------------------------------------------------------
 
-    private fun bringToFront(activity: Activity) {
-        try {
+    /** Returns `true` if the launch was handed to Android without an error. */
+    private fun bringToFront(activity: Activity): Boolean {
+        return try {
             // Wake the screen and show over the keyguard so the app surfaces
             // even when the device is locked.
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
@@ -119,10 +119,10 @@ class BringAppToForegroundPlugin :
                 )
             }
 
-            // Relaunch the app's own task to the front. On Android 12+ this is
-            // permitted (unlike a plain moveTaskToFront) when the app holds
-            // SYSTEM_ALERT_WINDOW. We resolve the launch intent by package so we
-            // never have to name the host app's activity class.
+            // Relaunch the app's own task to the front. From the background
+            // this is only allowed when the app holds SYSTEM_ALERT_WINDOW. The
+            // launch intent is resolved by package name so the plugin never has
+            // to know the host app's activity class.
             val launch = activity.packageManager
                 .getLaunchIntentForPackage(activity.packageName)
             if (launch != null) {
@@ -134,27 +134,33 @@ class BringAppToForegroundPlugin :
                 activity.startActivity(launch)
             }
 
-            // Belt and suspenders: also reorder the task directly.
+            // Fallback: also reorder the task directly.
             val am = activity.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
             @Suppress("DEPRECATION")
             am.moveTaskToFront(activity.taskId, ActivityManager.MOVE_TASK_WITH_HOME)
+            true
         } catch (e: Exception) {
             Log.e(TAG, "bringToFront failed", e)
+            false
         }
     }
 
     private fun canDrawOverlays(context: Context): Boolean =
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
-            Settings.canDrawOverlays(context)
+        Settings.canDrawOverlays(context)
 
-    private fun requestOverlayPermission(activity: Activity) {
-        if (canDrawOverlays(activity)) return
-        val intent = Intent(
-            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-            Uri.parse("package:" + activity.packageName),
-        )
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        activity.startActivity(intent) // user toggles the switch, then returns
+    private fun requestOverlayPermission(context: Context) {
+        if (canDrawOverlays(context)) return
+        try {
+            val intent = Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:" + context.packageName),
+            )
+            // NEW_TASK is required when starting from the application context.
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent) // user flips the switch, then returns
+        } catch (e: Exception) {
+            Log.e(TAG, "Could not open the overlay permission settings page", e)
+        }
     }
 
     companion object {

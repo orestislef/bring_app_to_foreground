@@ -1,17 +1,19 @@
-# bring_app_to_foreground_example
+# bring_app_to_foreground example
 
-Demonstrates how to use the bring_app_to_foreground plugin.
+A one-screen app that shows the full flow:
 
-## Getting Started
+1. **Check permission** shows whether "Display over other apps" is granted.
+2. **Grant permission** opens the system settings page for it.
+3. **Bring to front in 5s** starts a countdown. Press Home, and when it hits
+   zero the app comes back to the foreground on its own.
 
-This project is a starting point for a Flutter application.
+The status is re-checked every time the app resumes, so it updates as soon as
+you come back from the settings page.
 
-A few resources to get you started if this is your first Flutter project:
+Run it on an Android device or emulator:
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+```sh
+flutter run
+```
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+See [`lib/main.dart`](lib/main.dart) for the code.

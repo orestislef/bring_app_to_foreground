@@ -1,105 +1,101 @@
 # bring_app_to_foreground
 
-Bring your Flutter app to the **foreground from the background on Android** —
-even when the screen is **off or locked**.
+Bring your Flutter app back to the foreground from the background on Android,
+even when the screen is off or locked.
 
-The classic use case is a real-time event that has to put a UI in front of the
-user without them touching the phone: an **incoming VoIP / taxi-dispatch call**,
-an alarm, or a critical alert. Your background code calls `bringToFront()` and
-your own activity is reordered to the front, the screen wakes, and your UI shows
-on top of the lockscreen.
+Use it when something happens in the background and the user needs to see your
+UI right away without touching the phone: an incoming call, an alarm, a
+critical alert, a new job or order. Your background code calls
+`bringToFront()`, your app's task moves to the front, the screen wakes, and
+your UI shows over the lockscreen.
 
-This was extracted from a production taxi-driver app and is validated on
-Android 14/15.
+Tested on Android 14 and 15.
 
-## Why this is harder than it looks
+## Why you need a permission
 
-On **Android 12+ (API 31+)** a background app **cannot** bring itself to the
-foreground by default:
+Since Android 10, apps in the background are not allowed to start activities
+(background activity launch restrictions). A plain `moveTaskToFront()` from a
+socket callback or a push handler is silently ignored. Full-screen intent
+notifications are not a reliable way around it either: on Android 14+ that
+permission is only granted by default to calling and alarm apps.
 
-- A plain `ActivityManager.moveTaskToFront()` from a background socket/callback
-  is **silently blocked** by Background Activity Launch (BAL) restrictions.
-- `USE_FULL_SCREEN_INTENT` notifications are **auto-denied** for non-dialer apps
-  on Android 14+.
+What a normal app can rely on is the `SYSTEM_ALERT_WINDOW` permission ("Display
+over other apps"). The system exempts apps that hold it from the background
+launch restrictions, so the app can bring its own task to the front, locked or
+unlocked, over any other app.
 
-The one mechanism a normal app can rely on is the **`SYSTEM_ALERT_WINDOW`
-("Display over other apps") permission**, which is a hard BAL exemption. With it
-granted, the app may relaunch its own task from the background — locked or
-unlocked, over any other app. The catch: this permission must be **granted
-manually by the user** from a system settings page. There is no inline runtime
-dialog.
+The catch is that the user has to turn it on by hand from a system settings
+page. There is no runtime dialog for it.
 
-So this plugin does exactly two jobs:
+So the plugin does two things:
 
-1. **Check / request** the overlay permission.
-2. **Bring the app to the front** (relaunch the task with `REORDER_TO_FRONT`
-   plus wake / show-when-locked flags).
+1. Checks and requests the "Display over other apps" permission.
+2. Brings the app to the front (relaunches its own task with
+   `REORDER_TO_FRONT`, wakes the screen and shows over the lockscreen).
 
 ## Platform support
 
-| Platform | Behavior                                                        |
-| -------- | --------------------------------------------------------------- |
-| Android  | ✅ Full support (API 21+; logic is version-guarded for 12+).     |
-| iOS      | No-op. iOS has no public task-reorder API (CallKit is separate). |
-| Web      | No-op.                                                          |
-| Desktop  | No-op.                                                          |
+| Platform | Behavior                                                    |
+| -------- | ----------------------------------------------------------- |
+| Android  | Supported, API 24 (Android 7.0) and up.                     |
+| iOS      | No-op. iOS has no public API to bring an app to the front.  |
+| Web      | No-op.                                                      |
+| Desktop  | No-op.                                                      |
 
-Every method is safe to call on any platform and **never throws**. Off Android,
-`bringToFront()` does nothing and the permission methods return `false`.
+All methods are safe to call on any platform and never throw. Off Android,
+`bringToFront()` and the permission methods return `false`.
 
 ## Install
 
 ```yaml
 dependencies:
-  bring_app_to_foreground: ^0.1.0
+  bring_app_to_foreground: ^0.1.2
 ```
 
 ```dart
 import 'package:bring_app_to_foreground/bring_app_to_foreground.dart';
 ```
 
-### Manifest — nothing to add
-
-The plugin declares `SYSTEM_ALERT_WINDOW` in its own manifest, and Android's
-**manifest merging** pulls it into your app automatically. You do **not** need
-to add the permission to your app's `AndroidManifest.xml`.
+There is nothing to add to your `AndroidManifest.xml`. The plugin declares
+`SYSTEM_ALERT_WINDOW` and `REORDER_TASKS` in its own manifest and Android merges
+them into your app at build time. No Gradle changes, no `MainActivity` changes,
+no extra dependencies.
 
 ## Usage
 
 ```dart
-// 1. Check whether the OS will allow the foreground pull.
+// 1. Check whether the permission is granted.
 final granted = await BringAppToForeground.hasPermission();
 
-// 2. If not, send the user to the settings page to grant it.
-//    (Show your own explanation first — see "Asking nicely" below.)
+// 2. If not, open the settings page so the user can turn it on.
+//    Explain why first (see "Asking for the permission" below).
 if (!granted) {
   await BringAppToForeground.requestPermission();
 }
 
-// 3. Whenever a background event needs the app on screen:
+// 3. When a background event needs the app on screen:
 await BringAppToForeground.bringToFront();
 ```
 
-### Incoming-call example
+### Example: incoming call
 
 ```dart
-/// Call this from your VoIP / FCM / socket handler when a call arrives.
+/// Call this from your push, socket or VoIP handler when a call arrives.
 Future<void> onIncomingCall(Call call) async {
   if (await BringAppToForeground.hasPermission()) {
-    await BringAppToForeground.bringToFront(); // app pops to the front, locked or not
+    await BringAppToForeground.bringToFront();
   }
-  // Keep showing a full-screen-intent / heads-up notification as a fallback
-  // for when the permission isn't granted — that's notification work and lives
-  // in your app, not in this plugin.
-  navigateToIncomingCallScreen(call);
+  // If the permission is not granted, fall back to a heads-up or full-screen
+  // notification. That part lives in your app, not in this plugin.
+  showIncomingCallScreen(call);
 }
 ```
 
-### Re-checking after the user returns
+### Re-check when the user comes back
 
-`requestPermission()` opens a system settings page; the user leaves your app to
-toggle the switch, so the value it returns reflects the status *before* they
-come back. Re-check on resume:
+`requestPermission()` opens a system settings page and the user leaves your app
+to flip the switch. The value it returns is the status before they come back,
+so re-check when the app resumes:
 
 ```dart
 class _MyState extends State<MyWidget> with WidgetsBindingObserver {
@@ -130,81 +126,63 @@ class _MyState extends State<MyWidget> with WidgetsBindingObserver {
 }
 ```
 
-A complete, runnable version of this is in [`example/`](example/lib/main.dart).
+A complete runnable version is in [`example/`](example/lib/main.dart).
 
-## Asking nicely
+## Asking for the permission
 
-"Display over other apps" is a sensitive permission. Best practice:
+"Display over other apps" is a sensitive permission, so:
 
-- Request it as a **non-blocking** onboarding step — the app should keep working
-  if the user declines (they just lose the auto-foreground).
-- Show a short **prominent disclosure** dialog first, explaining *why* you need
-  it (e.g. "so incoming calls can wake your screen"), then call
-  `requestPermission()`.
+- Ask for it as an optional step. Your app should keep working if the user says
+  no, it just won't come to the front on its own.
+- Show a short explanation before opening the settings page, for example "so
+  incoming calls can wake your screen", then call `requestPermission()`.
+- If you publish on Google Play, describe the feature in your listing and be
+  ready to explain why you need the permission.
 
-## What you have to do — and what you don't
+## Limitations
 
-**You do NOT need to:**
+The plugin moves your app's existing task to the front. It does not keep your
+app alive or start it from scratch.
 
-- ❌ Add any permission to your app's `AndroidManifest.xml`. `SYSTEM_ALERT_WINDOW`
-  (and `REORDER_TASKS`) are declared in the plugin and merged into your app
-  automatically. *(Verified: an app that declares zero permissions ends up with
-  both in its merged manifest just by depending on this package.)*
-- ❌ Reference or subclass `MainActivity`, register anything, or edit Gradle.
-- ❌ Add `permission_handler` or any other dependency — this plugin has none.
-
-**You DO need to:**
-
-- ✅ Call `requestPermission()` once so the **user manually grants** "Display over
-  other apps" in system settings (there is no silent/runtime grant for it), then
-  re-check with `hasPermission()` on resume.
-- ✅ Call `bringToFront()` from your own background trigger (VoIP/FCM/socket).
-
-That's the whole integration — exactly the [Usage](#usage) snippet. No hidden steps.
-
-## Limitations — read this
-
-This plugin **reorders your app's existing task** to the front. It is not a
-background-execution or wake-from-dead framework. Concretely:
-
-- **The user must grant the overlay permission manually.** Until they do,
-  `bringToFront()` is silently blocked by the OS on Android 12+ (`hasPermission()`
-  returns `false`). This is an Android platform rule, not a plugin choice.
-- **Your app must still be alive in the background.** If the process was killed
-  or swiped from Recents, there is no Dart code running to call `bringToFront()`,
-  and there is no Activity to reorder. In that case you first need a **background
-  waker** — a high-priority FCM data message, a foreground service, or a
-  background isolate — to start your Dart code, which then calls `bringToFront()`.
-  This plugin does **not** keep your app alive.
-- **An Activity must be attached.** Called from a context with no Activity (e.g.
-  a bare background isolate), `bringToFront()` logs a warning and no-ops instead
-  of throwing.
-- **Full-screen-intent notifications are separate.** Showing a call UI on the
-  lockscreen via a notification is notification work that lives in your app; it
-  is intentionally out of scope here.
-- **Android only.** iOS/web/desktop are safe no-ops (see the table above).
+- **The user has to grant the permission.** Until they do, Android blocks the
+  launch and `hasPermission()` returns `false`.
+- **Your app has to be running.** If the process was killed or swiped away from
+  recents, there is no Dart code left to call `bringToFront()`. Start your code
+  first with a high-priority FCM data message, a foreground service or similar,
+  then call `bringToFront()` from there.
+- **An Activity has to be attached.** If you call `bringToFront()` from a
+  context without one (for example a plain background isolate), it logs a
+  warning and returns `false`.
+- **Notifications are up to you.** Showing a call screen on the lockscreen
+  through a full-screen intent notification is separate and out of scope here.
+- **Android only.** Other platforms are no-ops.
 
 ## API
 
-| Method                | Returns         | Description                                                        |
-| --------------------- | --------------- | ------------------------------------------------------------------ |
-| `bringToFront()`      | `Future<void>`  | Pull the app's task to the front; wake the screen; show over lock. |
-| `hasPermission()`     | `Future<bool>`  | Is "Display over other apps" granted? `false` off Android.         |
-| `requestPermission()` | `Future<bool>`  | Open the settings page; returns the (pre-return) status.           |
+| Method                | Returns        | Description                                                                 |
+| --------------------- | -------------- | --------------------------------------------------------------------------- |
+| `bringToFront()`      | `Future<bool>` | Wake the screen, show over the lockscreen and bring the app's task to front. |
+| `hasPermission()`     | `Future<bool>` | Whether "Display over other apps" is granted. `false` off Android.          |
+| `requestPermission()` | `Future<bool>` | Open the settings page. Returns the status before the user comes back.      |
 
-## How it works under the hood
+`bringToFront()` returns `true` when the request was handed to Android and
+`false` when it could not be made (no attached Activity, not Android, or an
+error). A `true` result does not guarantee the app came to the front: without
+the permission, Android can still ignore it.
 
-On `bringToFront()` the plugin, on the bound activity:
+## How it works
 
-1. Calls `setShowWhenLocked(true)` + `setTurnScreenOn(true)` (or the legacy
-   window flags below API 27) so the app surfaces over the keyguard.
-2. Resolves `getLaunchIntentForPackage(packageName)` and starts it with
-   `FLAG_ACTIVITY_NEW_TASK | REORDER_TO_FRONT | SINGLE_TOP`.
-3. Also calls `moveTaskToFront(...)` as a belt-and-suspenders fallback.
+When you call `bringToFront()`, the plugin uses the current Activity to:
 
-It's `ActivityAware`, so it always acts on the *current* activity rather than
-hard-referencing your `MainActivity`.
+1. Call `setShowWhenLocked(true)` and `setTurnScreenOn(true)` (or the older
+   window flags below API 27) so the app shows over the lockscreen.
+2. Start the app's own launch intent (`getLaunchIntentForPackage`) with
+   `FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_REORDER_TO_FRONT | FLAG_ACTIVITY_SINGLE_TOP`.
+3. Call `moveTaskToFront()` on its task as a fallback.
+
+The plugin is `ActivityAware`, so it always works with the Activity that is
+currently attached and never needs to know your `MainActivity` class.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE).

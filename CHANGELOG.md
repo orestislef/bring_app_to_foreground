@@ -1,3 +1,17 @@
+## 0.1.2
+
+- `bringToFront()` now returns `Future<bool>`: `true` when the launch was handed
+  to Android, `false` when there was no attached Activity or it failed.
+  Existing `await bringToFront();` calls keep working.
+- No method throws anymore, even when the plugin is not registered (for example
+  in a background isolate) or the platform side fails. They return `false`.
+- `requestPermission()` now also works when no Activity is attached by opening
+  the settings page from the application context.
+- Removed the pre-Android 6.0 permission check. `minSdk` is 24, so it never ran.
+- Rewrote the README and API docs: clearer usage, correct Android version
+  details, a section on asking for the permission.
+- Cleaned up the example app's README and pubspec.
+
 ## 0.1.1
 
 - Shorten the package description to pub.dev's recommended length.
@@ -8,13 +22,13 @@
 ## 0.1.0
 
 - Initial release.
-- `BringAppToForeground.bringToFront()` — pull the app's own task to the
+- `BringAppToForeground.bringToFront()` brings the app's own task to the
   foreground from the background on Android, waking the screen and showing over
   the lockscreen.
-- `BringAppToForeground.hasPermission()` — check the "Display over other apps"
+- `BringAppToForeground.hasPermission()` checks the "Display over other apps"
   (`SYSTEM_ALERT_WINDOW`) permission.
-- `BringAppToForeground.requestPermission()` — open the system settings page to
+- `BringAppToForeground.requestPermission()` opens the system settings page to
   grant it.
-- Android-only; all methods are safe no-ops on other platforms.
+- Android only; all methods are safe no-ops on other platforms.
 - `SYSTEM_ALERT_WINDOW` is declared in the plugin manifest and merges into the
   host app automatically.
