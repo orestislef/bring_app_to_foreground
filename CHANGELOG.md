@@ -1,3 +1,14 @@
+## 0.1.3
+
+- The example app moved from `package:flutter/material.dart`, deprecated in
+  Flutter 3.47, to the `material_ui` package. It now needs Dart 3.13 and
+  Flutter 3.47.
+- The plugin itself does not use Material and is unchanged. Its Dart and
+  Flutter requirements stay the same.
+- The example's Android build moved to Gradle 9.5.0, AGP 9.3.1 and Kotlin
+  2.4.20. Current Flutter refuses to build it with Gradle 9.1.0.
+- Dependencies at their latest versions.
+
 ## 0.1.2
 
 - `bringToFront()` now returns `Future<bool>`: `true` when the launch was handed

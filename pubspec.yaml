@@ -2,7 +2,7 @@ name: bring_app_to_foreground
 description: >-
   Bring your Flutter app to the foreground from the background on Android,
   even when the screen is locked. For incoming calls, alarms and alerts.
-version: 0.1.2
+version: 0.1.3
 homepage: https://orestislef.gr/
 repository: https://github.com/orestislef/bring_app_to_foreground
 issue_tracker: https://github.com/orestislef/bring_app_to_foreground/issues

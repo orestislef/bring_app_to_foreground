@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:bring_app_to_foreground/bring_app_to_foreground.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   runApp(const ExampleApp());

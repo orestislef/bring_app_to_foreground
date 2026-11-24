@@ -13,8 +13,9 @@ import 'package:integration_test/integration_test.dart';
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('hasPermission returns a boolean without throwing',
-      (WidgetTester tester) async {
+  testWidgets('hasPermission returns a boolean without throwing', (
+    WidgetTester tester,
+  ) async {
     // The actual value depends on whether the user granted the overlay
     // permission; we only assert the call completes and returns a bool.
     final bool granted = await BringAppToForeground.hasPermission();
