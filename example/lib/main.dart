@@ -14,6 +14,7 @@ class ExampleApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'bring_app_to_foreground',
+      debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
         useMaterial3: true,
@@ -97,21 +98,27 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: <Widget>[
-                Icon(
+            Icon(
+              counting ? Icons.hourglass_top : Icons.flip_to_front,
+              size: 96,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+            const SizedBox(height: 16),
+            Text(
+              counting ? 'Coming back in $_countdown' : 'Back on top',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.headlineMedium,
+            ),
+            const SizedBox(height: 24),
+            Card(
+              child: ListTile(
+                leading: Icon(
                   _hasPermission ? Icons.check_circle : Icons.cancel,
                   color: _hasPermission ? Colors.green : Colors.red,
                 ),
-                const SizedBox(width: 8),
-                Text(
-                  _hasPermission
-                      ? '"Display over other apps" granted'
-                      : 'Permission not granted',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ],
+                title: const Text('Display over other apps'),
+                subtitle: Text(_hasPermission ? 'Granted' : 'Not granted'),
+              ),
             ),
             const SizedBox(height: 32),
             FilledButton.tonal(

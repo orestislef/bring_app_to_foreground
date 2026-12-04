@@ -1,3 +1,8 @@
+## 0.1.4
+
+- A screenshot for the pub.dev listing.
+- The example app shows the permission state as a card. The plugin itself is unchanged.
+
 ## 0.1.3
 
 - The example app moved from `package:flutter/material.dart`, deprecated in

@@ -49,7 +49,7 @@ All methods are safe to call on any platform and never throw. Off Android,
 
 ```yaml
 dependencies:
-  bring_app_to_foreground: ^0.1.3
+  bring_app_to_foreground: ^0.1.4
 ```
 
 ```dart
